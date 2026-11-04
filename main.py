@@ -52,6 +52,7 @@ LEVELS = [
         "mode": "exit",
         "enemy_count": 1,
         "enemy_classes": [MiniBoss],
+        "reward_weapon": Shotgun,
     },
     {
         "path": "levels/level_data/e1m52.json",

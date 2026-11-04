@@ -7,7 +7,7 @@ TEX = 'assets/textures/sprites/weapons/shotgun/'
 
 PX = 0.0065      # UI units per source pixel: raise/lower to resize the whole gun
 X_SHIFT = 0.0    # nudge the gun left/right on screen
-Y_SHIFT = 0.0    # nudge the gun up/down on screen
+Y_SHIFT = -0.05    # nudge the gun up/down on screen
 
 # letter: (width_px, height_px, left_px, lift_px)
 # left_px = where the sprite's left edge sits on Doom's 320-wide screen
