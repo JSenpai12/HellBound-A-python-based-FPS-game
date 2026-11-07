@@ -50,9 +50,8 @@ LEVELS = [
         "path": "levels/level_data/e1m5.json",
         "exit_position": (144, 1, 60),
         "mode": "exit",
-        "enemy_count": 1,
+        "enemy_count": 2,
         "enemy_classes": [MiniBoss],
-        "reward_weapon": Shotgun,
     },
     {
         "path": "levels/level_data/e1m52.json",
@@ -168,7 +167,6 @@ def complete_stage():
 def advance_to_next_stage():
     global current_level_index
 
-    reset_weapons()
     hud.notice = ""
 
     player.stage_cleared = False
@@ -183,6 +181,7 @@ def restart_game():
     global current_level_index
 
     current_level_index = 0
+    reset_weapons()
     player.health = player.max_health
     player.won = False
     player.stage_cleared = False
@@ -339,7 +338,6 @@ def input(key):
             weapon.fire()
     if key == "r":
         if player.health <= 0:
-            weapon.ammo = 15
             restart_game()
     if key == "q" or key == "scroll up":
         cycle_weapon(1)

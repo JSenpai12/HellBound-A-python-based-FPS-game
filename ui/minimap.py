@@ -4,7 +4,7 @@ from ursina import Entity, camera, color, destroy
 
 
 class Minimap(Entity):
-    def __init__(self, player, get_enemies=None, map_width=0.45, show_enemies=True, **kwargs):
+    def __init__(self, player, get_enemies=None, map_width=0.35, show_enemies=True, **kwargs):
         super().__init__(parent=camera.ui, **kwargs)
         self.player = player
         self.get_enemies = get_enemies
