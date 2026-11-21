@@ -1,3 +1,4 @@
+import random
 from ursina import Entity, color, destroy, curve, load_texture, time, invoke, raycast, distance, Vec3, scene
 
 class BulletProjectile(Entity):
@@ -170,3 +171,85 @@ class FireballProjectile(Entity):
                 self.flight_frame_timer = 0
                 self.flight_frame_index = (self.flight_frame_index + 1) % len(FireballProjectile.flight_frames)
                 self.texture = FireballProjectile.flight_frames[self.flight_frame_index]
+
+class EnemyBullet(Entity):
+    AIM_HEIGHT = 1.0          # aim at the player's chest, not their feet
+    MAX_RANGE = 60            # how far a missed bullet keeps flying
+    bullet_texture = None
+
+    def __init__(self, start_pos, target, shooter=None, aim_spread=0.0,
+                 speed=35, damage=6, hit_radius=1.2, **kwargs):
+        super().__init__(
+            model='quad',
+            billboard=True,
+            color=color.yellow,
+            scale=0.35,
+            position=start_pos,
+            **kwargs
+        )
+        if EnemyBullet.bullet_texture is None:
+            EnemyBullet.bullet_texture = load_texture('assets/textures/sprites/effects/PUFFA0.png')
+        self.texture = EnemyBullet.bullet_texture
+
+        self.target = target
+        self.damage = damage
+        self.speed = speed
+        self.hit_radius = hit_radius
+        self.finished = False
+        self.hit_wall = False
+        self.traveled = 0
+
+        # Aim at where the player is right now, with some random inaccuracy.
+        # The bullet then flies in a straight line, so moving away dodges it.
+        aim_point = target.position + Vec3(0, self.AIM_HEIGHT, 0)
+        if aim_spread:
+            aim_point += Vec3(random.uniform(-aim_spread, aim_spread), 0,
+                              random.uniform(-aim_spread, aim_spread))
+
+        to_aim = aim_point - start_pos
+        self.direction = to_aim.normalized() if to_aim.length() > 0.001 else Vec3(0, 0, 1)
+
+        # Clip the flight at the first wall; other enemies don't block bullets
+        ignore_list = [self, target]
+        if shooter:
+            ignore_list.append(shooter)
+        for e in scene.entities:
+            if e is not self and hasattr(e, 'take_damage'):
+                ignore_list.append(e)
+
+        hit = raycast(
+            origin=start_pos,
+            direction=self.direction,
+            distance=self.MAX_RANGE,
+            ignore=ignore_list,
+        )
+        if hit.hit:
+            self.path_length = max(distance(start_pos, hit.world_point) - 0.1, 0.1)
+            self.hit_wall = True
+        else:
+            self.path_length = self.MAX_RANGE
+
+    def update(self):
+        if self.finished:
+            return
+
+        step = min(self.speed * time.dt, self.path_length - self.traveled)
+        self.position += self.direction * step
+        self.traveled += step
+
+        # The bullet hurts the player if it passes close enough to them
+        if self.target and hasattr(self.target, 'take_damage'):
+            chest = self.target.position + Vec3(0, self.AIM_HEIGHT, 0)
+            if distance(self.position, chest) <= self.hit_radius:
+                self.target.take_damage(self.damage)
+                self._finish(show_impact=True)
+                return
+
+        if self.traveled >= self.path_length:
+            self._finish(show_impact=self.hit_wall)
+
+    def _finish(self, show_impact):
+        self.finished = True
+        if show_impact:
+            ImpactEffect(position=self.position)
+        destroy(self)

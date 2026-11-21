@@ -1,9 +1,9 @@
 import random
 import math
 
-from ursina import load_texture, distance, time, raycast, Vec3, scene
+from ursina import load_texture, distance, time, Vec3
 from entities.enemy_base import EnemyBase
-
+from entities.projectiles import EnemyBullet
 
 class FinalBoss(EnemyBase):
     boss_title = 'boss MASTERMIND'
@@ -32,14 +32,16 @@ class FinalBoss(EnemyBase):
         self.burst_size = 12
         self.shot_interval = 0.1
         self.shot_damage = 6
-        self.hit_chance = 0.5
+        self.aim_spread = 2.4         # bigger = less accurate
+        self.bullet_speed = 35
+        self.muzzle_height = 0.5      # bullet spawn height above the boss's center
+        self.muzzle_forward = 3       # how far in front of the boss bullets appear
 
         # burst state
         self.is_shooting = False
         self.shots_left = 0
         self.shot_timer = 0
         self.shoot_frame_index = 0
-
 
     def _setup_walk_frames(self):
         base_path = 'assets/textures/sprites/enemies/boss'
@@ -224,10 +226,22 @@ class FinalBoss(EnemyBase):
             self.sprite.texture_scale = (-1, 1) if flip else (1, 1)
 
     def _fire_shot(self):
-        if not self._has_clear_shot():
+        if self.target is None:
             return
-        if random.random() < self.hit_chance and hasattr(self.target, 'take_damage'):
-            self.target.take_damage(self.shot_damage)
+
+        to_target = self.target.position - self.position
+        to_target.y = 0
+        flat_dir = to_target.normalized() if to_target.length() > 0.001 else self.forward
+
+        start = self.position + Vec3(0, self.muzzle_height, 0) + flat_dir * self.muzzle_forward
+        EnemyBullet(
+            start_pos=start,
+            target=self.target,
+            shooter=self,
+            aim_spread=self.aim_spread,
+            speed=self.bullet_speed,
+            damage=self.shot_damage,
+        )
 
     def _has_clear_shot(self):
         origin = self.position + Vec3(0, 1.5, 0)
