@@ -3,6 +3,7 @@ import random
 from ursina import *
 
 from entities.enemies.demon import Demon
+from entities.enemies.final_boss import FinalBoss  # NEW
 from entities.enemies.imp import Imp
 from entities.pickups.ammo import AmmoPickup
 from entities.pickups.health import HealthPickup
@@ -46,18 +47,18 @@ LEVELS = [
         "enemy_classes": [Imp, Demon],
         "reward_weapon": Shotgun,
     },
-    {
+    {  # CHANGED: no exit, one Baron at a fixed spot
         "path": "levels/level_data/e1m5.json",
-        "exit_position": (144, 1, 60),
-        "mode": "exit",
-        "enemy_count": 2,
+        "mode": "boss",
+        "enemy_positions": [(120, 1, 32)],
         "enemy_classes": [MiniBoss],
+        # TEST: swap MiniBoss for FinalBoss above to reach the Spider quickly
     },
-    {
+    {  # CHANGED: no exit, Spider Mastermind at the open spot
         "path": "levels/level_data/e1m52.json",
-        "mode": "exit",
-        "exit_position": None,
-        "enemy_count": 0,
+        "mode": "boss",
+        "enemy_positions": [(120, 1, 32)],
+        "enemy_classes": [FinalBoss],
     },
 ]
 
@@ -74,10 +75,11 @@ AMMO_DROP_CHANCE = 0.35
 HEALTH_DROP_CHANCE = 0.20
 
 current_level_index = 0
+boss_remaining = 0  # NEW
 
 
 def load_current_level():
-    global current_level_entities, exit_trigger, active_pickups
+    global current_level_entities, exit_trigger, active_pickups, boss_remaining  # CHANGED
 
     level = LEVELS[current_level_index]
     is_last = current_level_index == len(LEVELS) - 1
@@ -105,14 +107,15 @@ def load_current_level():
             position=level["exit_position"],
         )
 
-    if level["enemy_count"] > 0:
-        enemy_classes = level.get("enemy_classes", [Imp])
-        spawn_enemies(
-            get_random_open_positions(level["path"], count=level["enemy_count"]),
-            enemy_classes=enemy_classes,
-        )
-    else:
-        spawn_enemies([])
+    # CHANGED: fixed positions for boss levels, random positions otherwise
+    enemy_classes = level.get("enemy_classes", [Imp])
+    positions = level.get("enemy_positions")
+    if positions is None:
+        count = level.get("enemy_count", 0)
+        positions = get_random_open_positions(level["path"], count=count) if count > 0 else []
+
+    boss_remaining = len(positions) if level.get("mode") == "boss" else 0
+    spawn_enemies(positions, enemy_classes=enemy_classes)
 
 
 def spawn_enemies(positions, enemy_classes=None):
@@ -134,6 +137,7 @@ def spawn_enemies(positions, enemy_classes=None):
 
 
 def handle_enemy_death(position):
+    global boss_remaining  # NEW
 
     roll = random.random()
 
@@ -151,6 +155,12 @@ def handle_enemy_death(position):
         pickup = HealthPickup(position=position, amount=25, player=player)
         pickup.set_player(player)
         active_pickups.append(pickup)
+
+    # NEW: boss levels end when the last boss finishes dying
+    if boss_remaining > 0:
+        boss_remaining -= 1
+        if boss_remaining == 0:
+            complete_stage()
 
 
 def complete_stage():
@@ -319,6 +329,7 @@ def start_game():
     weapon = Pistol(player=player)
     owned_weapons = [weapon]
     hud = HUD(player, weapon)
+    hud.get_bosses = lambda: current_enemies if boss_remaining > 0 else []  # NEW
     minimap = Minimap(player, get_enemies=lambda: current_enemies)
 
     load_current_level()
