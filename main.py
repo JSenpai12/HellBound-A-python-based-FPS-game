@@ -10,6 +10,7 @@ from entities.pickups.health import HealthPickup
 from entities.player import Player
 from entities.weapons.pistol import Pistol
 from entities.weapons.shotgun import Shotgun
+from entities.weapons.fist import Fist
 from levels.level_loader import get_random_open_positions, load_level
 from levels.levels_objects import ExitTrigger
 from ui.hud import HUD
@@ -142,7 +143,8 @@ def handle_enemy_death(position):
     roll = random.random()
 
     if roll < AMMO_DROP_CHANCE:
-        target_weapon = random.choice(owned_weapons)
+        ammo_weapons = [w for w in owned_weapons if not getattr(w, "infinite_ammo", False)]
+        target_weapon = random.choice(ammo_weapons)
         pickup = AmmoPickup(
             position=position,
             amount=getattr(target_weapon, "pickup_ammo", 12),
@@ -227,16 +229,23 @@ def cycle_weapon(step):
     equip_weapon((owned_weapons.index(weapon) + step) % len(owned_weapons))
 
 
+STARTING_WEAPONS = (Pistol, Fist)
+
+
 def reset_weapons():
     global weapon, owned_weapons
-    pistol = owned_weapons[0]
-    for w in owned_weapons[1:]:
-        destroy(w)
-    owned_weapons = [pistol]
-    pistol.ammo = pistol.max_ammo
-    pistol.equip()
-    weapon = pistol
-    hud.weapon = pistol
+    keep = [w for w in owned_weapons if isinstance(w, STARTING_WEAPONS)]
+    for w in owned_weapons:
+        if w not in keep:
+            destroy(w)
+    owned_weapons = keep
+    for w in owned_weapons:
+        w.unequip()
+        if not getattr(w, "infinite_ammo", False):
+            w.ammo = w.max_ammo
+    weapon = next(w for w in owned_weapons if isinstance(w, Pistol))
+    weapon.equip()
+    hud.weapon = weapon
 
 
 def grant_rewards_before(index):
@@ -327,7 +336,9 @@ def start_game():
     player = Player()
     player.gravity = 0.5
     weapon = Pistol(player=player)
-    owned_weapons = [weapon]
+    fist = Fist(player=player)
+    fist.unequip()  # start with the pistol equipped()
+    owned_weapons = [weapon, fist]
     hud = HUD(player, weapon)
     hud.get_bosses = lambda: current_enemies if boss_remaining > 0 else []  # NEW
     minimap = Minimap(player, get_enemies=lambda: current_enemies)
