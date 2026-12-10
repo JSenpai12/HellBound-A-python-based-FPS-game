@@ -1,7 +1,12 @@
 import json
 import math
-from ursina import Entity, camera, color, destroy
+from ursina import Entity, camera, color, destroy, load_texture
 
+WALL_TEX = 'assets/textures/walls/WALL04_2.png'
+FLOOR_TEX = 'assets/textures/floors/FLOOR4_8.png'
+EXIT_TEX = 'assets/textures/exit/exit_pack2.png'
+ENEMY_TEX = 'assets/textures/enemy/enemy_pack1.png'
+PLAYER_TEX = 'assets/textures/player/player_pack1.png'
 
 class Minimap(Entity):
     def __init__(self, player, get_enemies=None, map_width=0.35, show_enemies=True, **kwargs):
@@ -14,15 +19,22 @@ class Minimap(Entity):
         self.cell_size = 4
         self.cu = 0.01  # UI units per grid cell, recalculated on load()
 
+        self.wall_tex = load_texture(WALL_TEX)
+        self.floor_tex = load_texture(FLOOR_TEX)
+        self.exit_tex = load_texture(EXIT_TEX)
+        self.enemy_tex = load_texture(ENEMY_TEX)
+        self.player_tex = load_texture(PLAYER_TEX)
+
         # Everything lives under one container so it can be hidden as a unit
         self.container = Entity(parent=self)
-        self.bg = None
         self.wall_quads = []
+        self.floor_quads = []
         self.enemy_dots = []
 
-        self.exit_marker = Entity(parent=self.container, model='quad', color=color.lime, z=-0.02, enabled=False)
-        self.player_dot = Entity(parent=self.container, model='quad', color=color.yellow, z=-0.04)
-        self.player_nose = Entity(parent=self.container, model='quad', color=color.orange, z=-0.05)
+        self.exit_marker = Entity(parent=self.container, model='quad', texture=self.exit_tex,
+                                  z=-0.02, enabled=False)
+        self.player_dot = Entity(parent=self.container, model='quad', texture=self.player_tex,
+                                 z=-0.04)
 
     def load(self, path, exit_position=None):
         with open(path) as f:
@@ -39,47 +51,29 @@ class Minimap(Entity):
         map_h = depth * cu
 
         # Clear the previous level's drawing
-        for q in self.wall_quads:
+        for q in self.wall_quads + self.floor_quads:
             destroy(q)
         self.wall_quads = []
-        if self.bg:
-            destroy(self.bg)
+        self.floor_quads = []
 
         # Top-right corner of the screen
         self.container.position = (0.87 - map_w, 0.47 - map_h)
 
-        self.bg = Entity(
-            parent=self.container,
-            model='quad',
-            color=color.black,
-            scale=(map_w, map_h),
-            position=(map_w / 2, map_h / 2, 0),
-        )
-        self.bg.alpha = 0.6
-
-        # One quad per horizontal run of wall cells
+        # One textured quad per cell
         for gz, row in enumerate(grid):
-            gx = 0
-            while gx < width:
-                if row[gx] == '1':
-                    start = gx
-                    while gx < width and row[gx] == '1':
-                        gx += 1
-                    run = gx - start
-                    quad = Entity(
-                        parent=self.container,
-                        model='quad',
-                        color=color.gray,
-                        scale=(run * cu, cu),
-                        position=((start + run / 2) * cu, (gz + 0.5) * cu, -0.01),
-                    )
-                    self.wall_quads.append(quad)
-                else:
-                    gx += 1
+            for gx, cell in enumerate(row):
+                is_wall = cell == '1'
+                quad = Entity(
+                    parent=self.container,
+                    model='quad',
+                    texture=self.wall_tex if is_wall else self.floor_tex,
+                    scale=(cu, cu),
+                    position=((gx + 0.5) * cu, (gz + 0.5) * cu, -0.01 if is_wall else 0),
+                )
+                (self.wall_quads if is_wall else self.floor_quads).append(quad)
 
         # Marker sizes depend on cu
         self.player_dot.scale = (2.2 * cu, 2.2 * cu)
-        self.player_nose.scale = (1.2 * cu, 1.2 * cu)
 
         if exit_position:
             self.exit_marker.scale = (2.4 * cu, 2.4 * cu)
@@ -105,14 +99,9 @@ class Minimap(Entity):
 
         cu = self.cu
 
-        # Player dot + a small marker offset in the facing direction
+        # Player icon, rotated to match the facing direction
         self.player_dot.position = self.to_map(self.player.position, -0.04)
-        yaw = math.radians(self.player.rotation_y)
-        self.player_nose.position = (
-            self.player_dot.x + math.sin(yaw) * 1.8 * cu,
-            self.player_dot.y + math.cos(yaw) * 1.8 * cu,
-            -0.05,
-        )
+        self.player_dot.rotation_z = self.player.rotation_y
 
         # Enemies: reuse a pool of dots
         enemies = []
@@ -121,7 +110,7 @@ class Minimap(Entity):
 
         while len(self.enemy_dots) < len(enemies):
             self.enemy_dots.append(
-                Entity(parent=self.container, model='quad', color=color.red, z=-0.03)
+                Entity(parent=self.container, model='quad', texture=self.enemy_tex, z=-0.03)
             )
 
         for i, dot in enumerate(self.enemy_dots):
