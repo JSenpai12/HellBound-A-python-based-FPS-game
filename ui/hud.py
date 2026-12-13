@@ -17,7 +17,9 @@ class HUD(Entity):
         self.ammo_text = Text(
             parent=self,
             text='',
-            position=(0.5, -0.45),
+            position=(window.right.x - 0.03, -0.45),
+            origin=(0.5, 0),
+            z=0.1,
             scale=2,
             color=color.azure,
         )

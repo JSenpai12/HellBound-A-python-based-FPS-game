@@ -30,6 +30,7 @@ mark("imports done")
 
 
 app = Ursina()
+window.fullscreen = True
 
 # after app = Ursina()
 mark("window ready")
@@ -231,6 +232,8 @@ def equip_weapon(index):
         if isinstance(e, WeaponBase) and e is not weapon:
             e.unequip()
             print("put away:", type(e).__name__, "| owned:", e in owned_weapons)
+            print("HUDs:", sum(isinstance(e, HUD) for e in camera.ui.children),
+          "| holding:", type(weapon).__name__)
 
 
 def give_weapon(weapon_class):
@@ -351,6 +354,9 @@ def return_to_menu():
 
 def start_game():
     global player, weapon, hud, owned_weapons, minimap, current_level_index
+
+    if player:          # a game is already running
+        return
 
     current_level_index = 0
     player = Player()
