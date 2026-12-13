@@ -4,7 +4,7 @@ from ursina import Vec3, camera, raycast
 from entities.pickups.health import HealthPickup
 from entities.pickups.ammo import AmmoPickup
 
-DROP_CHANCE = 0.4       # chance that a boss hit drops anything
+DROP_CHANCE = 0.2       # chance that a boss hit drops anything
 HEALTH_CHANCE = 0.5     # of those drops, health vs. ammo
 
 
@@ -28,4 +28,4 @@ def drop_random_pickup(position, player, weapon, boss=None):
     options = dict(position=position, player=player, velocity=velocity, floor_y=floor_y)
     if random.random() < HEALTH_CHANCE:
         return HealthPickup(**options)
-    return AmmoPickup(weapon=weapon, **options)
+    return AmmoPickup(weapon=weapon, amount=getattr(weapon, 'pickup_ammo', 12), **options)

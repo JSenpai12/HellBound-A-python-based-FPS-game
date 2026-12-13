@@ -2,6 +2,7 @@ import random
 from ursina import Entity, Vec3, color, camera, raycast, invoke, load_texture, time
 from entities.weapons.weapon_base import WeaponBase
 from entities.projectiles import BulletProjectile
+from entities.pickups.random_pickup import drop_random_pickup
 
 TEX = 'assets/textures/sprites/weapons/shotgun/'
 
@@ -97,6 +98,7 @@ class Shotgun(WeaponBase):
         travel_time = 0.08
         origin = camera.world_position
         start_pos = origin + camera.forward * 1
+        boss_hit = None    # (boss, hit position) if any pellet hits the boss
 
         for _ in range(self.pellets):
             direction = (
@@ -114,15 +116,26 @@ class Shotgun(WeaponBase):
             if not hit_info.hit:
                 continue
 
+            end_pos = hit_info.world_point - direction * 0.3
+
             if hasattr(hit_info.entity, 'take_damage'):
                 invoke(hit_info.entity.take_damage, self.damage, delay=travel_time)
 
+                if getattr(hit_info.entity, 'drops_pickups', False):
+                    boss_hit = (hit_info.entity, end_pos)
+
             BulletProjectile(
                 start_pos=start_pos,
-                end_pos=hit_info.world_point - direction * 0.3,
+                end_pos=end_pos,
                 travel_time=travel_time,
                 texture=self.projectile_texture,
             )
+
+        # one drop roll per shot, not one per pellet
+        if boss_hit:
+            boss, hit_pos = boss_hit
+            invoke(drop_random_pickup, hit_pos, self.player, self,
+                   boss=boss, delay=travel_time)
 
     def update(self):
         if self.cooldown_timer > 0:
