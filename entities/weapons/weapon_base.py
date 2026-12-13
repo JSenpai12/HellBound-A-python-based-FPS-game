@@ -128,6 +128,8 @@ class WeaponBase(Entity):
 
     def equip(self):
         self.enabled = True
+        if self.sprite:
+            self.sprite.enabled = True
 
     def unequip(self):
         self.firing = False
@@ -136,3 +138,5 @@ class WeaponBase(Entity):
             self.sprite.texture = self.idle_texture
         self.on_fire_frame_changed(None)
         self.enabled = False
+        if self.sprite:
+            self.sprite.enabled = False

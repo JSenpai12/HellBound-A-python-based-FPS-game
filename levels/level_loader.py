@@ -32,18 +32,28 @@ def load_level(path):
     )
     entities.append(floor)
 
-    # Walls per grid cell
+    # Walls: one merged mesh to draw, plus invisible boxes for collision
+    wall_mesh = Entity()
     for z, row in enumerate(grid):
         for x, cell in enumerate(row):
-            if cell == '1':
-                wall = Entity(
-                    model='cube',
-                    scale=(cell_size, 4, cell_size),
-                    position=(x * cell_size, 2, z * cell_size),
-                    texture='assets/textures/walls/WALL40_1.png',
-                    collider='box'
-                )
-                entities.append(wall)
+            if cell != '1':
+                continue
+
+            # skip walls with no open space beside them
+            neighbors = [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)]
+            if not any(0 <= nx < width and 0 <= nz < depth and grid[nz][nx] != '1'
+                       for nx, nz in neighbors):
+                continue
+
+            pos = (x * cell_size, 2, z * cell_size)
+            size = (cell_size, 4, cell_size)
+            Entity(parent=wall_mesh, model='cube', position=pos, scale=size)
+            entities.append(Entity(position=pos, scale=size, collider='box', ignore=True))
+
+    wall_mesh.combine()
+    wall_mesh.texture = 'assets/textures/walls/WALL40_1.png'
+    wall_mesh.ignore = True
+    entities.append(wall_mesh)
 
     # Convert player start from grid coordinates
     # to actual Ursina world coordinates

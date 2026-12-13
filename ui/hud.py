@@ -1,4 +1,4 @@
-from ursina import Entity, Text, camera, color, time
+from ursina import Entity, Text, camera, color, time, window
 
 class HUD(Entity):
     def __init__(self, player, weapon, **kwargs):
@@ -9,7 +9,7 @@ class HUD(Entity):
         self.health_text = Text(
             parent=self,
             text='',
-            position=(-0.85, -0.45),
+            position=(-0.75, -0.45),
             scale=2,
             color=color.red,
         )
@@ -17,7 +17,7 @@ class HUD(Entity):
         self.ammo_text = Text(
             parent=self,
             text='',
-            position=(0.6, -0.45),
+            position=(0.5, -0.45),
             scale=2,
             color=color.azure,
         )
@@ -41,7 +41,7 @@ class HUD(Entity):
         self.stamina_text = Text(
             parent=self,
             text='',
-            position=(-0.85, -0.4),
+            position=(-0.75, -0.4),
             scale=1.5,
             color=color.yellow,
         )

@@ -43,6 +43,11 @@ class Player(FirstPersonController):
     def update(self):
         super().update()
 
+        # safety net: never drop below the floor
+        if self.y < 0:
+            self.y = 0
+            self.air_time = 0
+
         if self.sprint_requested and self.is_moving_input() and self.stamina > 0:
             self.sprinting = True
             self.speed = self.base_speed * self.sprint_multiplier

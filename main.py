@@ -1,7 +1,14 @@
+import time as clock
+t0 = clock.perf_counter()
+
+def mark(label):
+    print(f"{label}: {clock.perf_counter() - t0:.1f}s")
+
 import random
 
 from ursina import *
 
+from entities.weapons.weapon_base import WeaponBase
 from entities.enemies.demon import Demon
 from entities.enemies.final_boss import FinalBoss  # NEW
 from entities.enemies.imp import Imp
@@ -18,7 +25,14 @@ from ui.main_menu import MainMenu
 from entities.enemies.mini_boss import MiniBoss
 from ui.minimap import Minimap
 
+# after all your imports
+mark("imports done")
+
+
 app = Ursina()
+
+# after app = Ursina()
+mark("window ready")
 
 LEVELS = [
     {
@@ -37,14 +51,14 @@ LEVELS = [
         "path": "levels/level_data/e1m3.json",
         "exit_position": (32, 1, 28),
         "mode": "exit",
-        "enemy_count": 30,
+        "enemy_count": 15,
         "enemy_classes": [Imp, Demon],
     },
     {
         "path": "levels/level_data/e1m4.json",
         "exit_position": (28, 1, 44),
         "mode": "exit",
-        "enemy_count": 40,
+        "enemy_count": 15,
         "enemy_classes": [Imp, Demon],
         "reward_weapon": Shotgun,
     },
@@ -77,6 +91,7 @@ HEALTH_DROP_CHANCE = 0.20
 
 current_level_index = 0
 boss_remaining = 0  # NEW
+
 
 
 def load_current_level():
@@ -157,7 +172,7 @@ def handle_enemy_death(position):
         pickup = HealthPickup(position=position, amount=25, player=player)
         pickup.set_player(player)
         active_pickups.append(pickup)
-
+ 
     # NEW: boss levels end when the last boss finishes dying
     if boss_remaining > 0:
         boss_remaining -= 1
@@ -192,13 +207,13 @@ def advance_to_next_stage():
 def restart_game():
     global current_level_index
 
-    current_level_index = 0
     reset_weapons()
     player.health = player.max_health
     player.won = False
     player.stage_cleared = False
     player.has_next_level = False
     player.enabled = True
+    grant_rewards_before(current_level_index)
     load_current_level()
 
 def equip_weapon(index):
@@ -211,6 +226,11 @@ def equip_weapon(index):
     weapon = owned_weapons[index]
     weapon.equip()
     hud.weapon = weapon
+
+    for e in list(camera.ui.children):
+        if isinstance(e, WeaponBase) and e is not weapon:
+            e.unequip()
+            print("put away:", type(e).__name__, "| owned:", e in owned_weapons)
 
 
 def give_weapon(weapon_class):
@@ -349,6 +369,8 @@ def start_game():
 
 
 menu = MainMenu(on_start=start_game)
+# after menu = MainMenu(on_start=start_game)
+mark("menu ready")
 mouse.locked = False
 
 

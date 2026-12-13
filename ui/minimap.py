@@ -1,6 +1,6 @@
 import json
 import math
-from ursina import Entity, camera, color, destroy, load_texture
+from ursina import Entity, camera, color, destroy, load_texture, window
 
 WALL_TEX = 'assets/textures/walls/WALL04_2.png'
 FLOOR_TEX = 'assets/textures/floors/FLOOR4_8.png'
@@ -51,27 +51,32 @@ class Minimap(Entity):
         map_h = depth * cu
 
         # Clear the previous level's drawing
-        for q in self.wall_quads + self.floor_quads:
-            destroy(q)
-        self.wall_quads = []
-        self.floor_quads = []
+        for mesh in self.wall_quads + self.floor_quads:
+            destroy(mesh)
 
         # Top-right corner of the screen
-        self.container.position = (0.87 - map_w, 0.47 - map_h)
+        self.container.position = (window.right.x - 0.02 - map_w, 0.47 - map_h)
 
-        # One textured quad per cell
+        # One mesh for all walls and one for all floor cells
+        walls = Entity(parent=self.container)
+        floors = Entity(parent=self.container)
         for gz, row in enumerate(grid):
             for gx, cell in enumerate(row):
                 is_wall = cell == '1'
-                quad = Entity(
-                    parent=self.container,
+                Entity(
+                    parent=walls if is_wall else floors,
                     model='quad',
-                    texture=self.wall_tex if is_wall else self.floor_tex,
                     scale=(cu, cu),
                     position=((gx + 0.5) * cu, (gz + 0.5) * cu, -0.01 if is_wall else 0),
                 )
-                (self.wall_quads if is_wall else self.floor_quads).append(quad)
 
+        for mesh, tex in ((walls, self.wall_tex), (floors, self.floor_tex)):
+            mesh.combine()
+            mesh.texture = tex
+            mesh.ignore = True
+        self.wall_quads = [walls]
+        self.floor_quads = [floors]
+        
         # Marker sizes depend on cu
         self.player_dot.scale = (2.2 * cu, 2.2 * cu)
 
