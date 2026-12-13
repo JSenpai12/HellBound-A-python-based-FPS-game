@@ -3,8 +3,8 @@ from entities.pickups.pickup_base import PickupBase
 
 
 class AmmoPickup(PickupBase):
-    def __init__(self, position=(0, 1, 0), amount=12, weapon=None):
-        super().__init__(position=position, scale=0.6)
+    def __init__(self, position=(0, 1, 0), amount=12, weapon=None, player=None, **kwargs):
+        super().__init__(position=position, player=player, scale=0.6, **kwargs)
         self.amount = amount
         self.weapon = weapon
         self.texture = load_texture('assets/textures/sprites/items/ammo/CLIPA0.png')

@@ -1,7 +1,8 @@
 import random
 import math
 
-from ursina import load_texture, distance, time, Vec3
+from ursina.collider import BoxCollider
+from ursina import load_texture, distance, time, Vec3, scene, raycast
 from entities.enemy_base import EnemyBase
 from entities.projectiles import EnemyBullet
 
@@ -11,6 +12,10 @@ class FinalBoss(EnemyBase):
     def __init__(self, position=(0, 1, 0)):
         super().__init__(health=1000, position=position, scale=(15, 4))
         self.y = self.scale_y / 2   # keeps its feet on the floor
+        self.scale_z = self.scale_x                                   # stops the thin image
+        self.collider = BoxCollider(self, size=(1, 1, 1 / self.scale_z))   # keeps the same hitbox
+        self.sprite.setBillboardPointEye(0)                           # keeps the image in place
+        self.drops_pickups = True
 
         self._setup_stats()
         self._setup_walk_frames()
@@ -21,7 +26,7 @@ class FinalBoss(EnemyBase):
     # Setup
     # ------------------------------------------------------------------
     def _setup_stats(self):
-        self.speed = 2.0
+        self.speed = 0.5
         self.attack_range = 18
         self.sight_range = 18         # same as attack_range, so it never chases
         self.roam_radius = 15
