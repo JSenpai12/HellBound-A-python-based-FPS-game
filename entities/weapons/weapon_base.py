@@ -68,16 +68,7 @@ class WeaponBase(Entity):
             travel_time=travel_time,
             texture=self.projectile_texture
         )
-
-        if hasattr(target_entity, 'take_damage'):
-            invoke(target_entity.take_damage, self.damage, delay=travel_time)
-
-        if getattr(target_entity, 'drops_pickups', False):
-            invoke(drop_random_pickup, end_pos, self.player, self,
-               boss=target_entity, delay=travel_time)
-        else:
-            print(f"Hit {target_entity}, but it can't take damage")
-
+        
     def start_fire_animation(self):
         if not self.fire_frames or self.sprite is None:
             return
