@@ -1,8 +1,4 @@
-import time as clock
-t0 = clock.perf_counter()
 
-def mark(label):
-    print(f"{label}: {clock.perf_counter() - t0:.1f}s")
 
 import random
 
@@ -24,16 +20,12 @@ from ui.hud import HUD
 from ui.main_menu import MainMenu
 from entities.enemies.mini_boss import MiniBoss
 from ui.minimap import Minimap
-
-# after all your imports
-mark("imports done")
+from ui.pause_menu import PauseMenu
 
 
 app = Ursina()
 window.fullscreen = True
 
-# after app = Ursina()
-mark("window ready")
 
 LEVELS = [
     {
@@ -85,6 +77,7 @@ player = None
 weapon = None
 owned_weapons = []
 hud = None
+pause_menu = None
 minimap = None
 active_pickups = []
 AMMO_DROP_CHANCE = 0.35
@@ -231,9 +224,6 @@ def equip_weapon(index):
     for e in list(camera.ui.children):
         if isinstance(e, WeaponBase) and e is not weapon:
             e.unequip()
-            print("put away:", type(e).__name__, "| owned:", e in owned_weapons)
-            print("HUDs:", sum(isinstance(e, HUD) for e in camera.ui.children),
-          "| holding:", type(weapon).__name__)
 
 
 def give_weapon(weapon_class):
@@ -312,7 +302,7 @@ def teleport_to_exit():
 
 
 def return_to_menu():
-    global current_level_entities, exit_trigger, current_enemies, active_pickups, player, weapon, hud, minimap, owned_weapons
+    global current_level_entities, exit_trigger, current_enemies, active_pickups, player, weapon, hud, minimap, owned_weapons, pause_menu
 
 
     for e in current_level_entities:
@@ -340,6 +330,10 @@ def return_to_menu():
         destroy(hud)
         hud = None
 
+    if pause_menu:
+        destroy(pause_menu)
+        pause_menu = None
+
     if minimap:
         destroy(minimap)
         minimap = None
@@ -353,7 +347,7 @@ def return_to_menu():
 
 
 def start_game():
-    global player, weapon, hud, owned_weapons, minimap, current_level_index
+    global player, weapon, hud, owned_weapons, minimap, current_level_index, pause_menu
 
     if player:          # a game is already running
         return
@@ -369,6 +363,13 @@ def start_game():
     hud.get_bosses = lambda: current_enemies if boss_remaining > 0 else []  # NEW
     minimap = Minimap(player, get_enemies=lambda: current_enemies)
 
+    pause_menu = PauseMenu(
+        on_menu=return_to_menu,
+        on_quit=return_to_menu,
+        on_settings=lambda: print("Settings not made yet"),
+        can_open=lambda: player.health > 0 and not player.stage_cleared,
+    )
+
     load_current_level()
 
     mouse.locked = True
@@ -376,13 +377,18 @@ def start_game():
 
 menu = MainMenu(on_start=start_game)
 # after menu = MainMenu(on_start=start_game)
-mark("menu ready")
 mouse.locked = False
 
 
 def input(key):
     if weapon is None:
         return
+
+    if key == "escape" and pause_menu:
+        if player.health > 0 and not player.stage_cleared:
+            pause_menu.open()
+        return
+
     if key == "left mouse down":
         if player.health > 0 and not player.stage_cleared:
             weapon.fire()
@@ -409,6 +415,7 @@ def input(key):
 
     if key == "e":
         teleport_to_exit()
+
 
 
 app.run()
