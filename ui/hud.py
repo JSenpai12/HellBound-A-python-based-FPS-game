@@ -1,3 +1,4 @@
+#hud.py file
 from ursina import Entity, camera, color, destroy, load_texture, window
 
 HUD_PATH = 'assets/textures/hud/'

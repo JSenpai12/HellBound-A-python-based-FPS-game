@@ -1,5 +1,3 @@
-
-
 import random
 
 from ursina import *
@@ -21,13 +19,14 @@ from ui.main_menu import MainMenu
 from entities.enemies.mini_boss import MiniBoss
 from ui.minimap import Minimap
 from ui.pause_menu import PauseMenu
+from tutorial.tutorial import Tutorial, TUTORIAL_EXIT
 
 
 app = Ursina()
 window.fullscreen = True
 
 
-LEVELS = [
+GAME_LEVELS = [
     {
         "path": "levels/level_data/e1m1.json",
         "exit_position": (120, 1, 44),
@@ -70,6 +69,16 @@ LEVELS = [
     },
 ]
 
+TUTORIAL_LEVELS = [
+    {
+        "path": "levels/level_data/tutorial.json",
+        "exit_position": TUTORIAL_EXIT,
+        "mode": "tutorial",
+    },
+]
+LEVELS = GAME_LEVELS  # swapped to TUTORIAL_LEVELS while the tutorial is running
+tutorial_run = None
+
 current_level_entities = []
 exit_trigger = None
 current_enemies = []
@@ -89,7 +98,7 @@ boss_remaining = 0  # NEW
 
 
 def load_current_level():
-    global current_level_entities, exit_trigger, active_pickups, boss_remaining  # CHANGED
+    global current_level_entities, exit_trigger, active_pickups, boss_remaining, tutorial_run  # CHANGED
 
     level = LEVELS[current_level_index]
     is_last = current_level_index == len(LEVELS) - 1
@@ -126,6 +135,17 @@ def load_current_level():
 
     boss_remaining = len(positions) if level.get("mode") == "boss" else 0
     spawn_enemies(positions, enemy_classes=enemy_classes)
+
+    if tutorial_run:
+        tutorial_run.cleanup()
+        tutorial_run = None
+    if level.get("mode") == "tutorial":
+        tutorial_run = Tutorial(
+            player=player,
+            get_weapons=lambda: owned_weapons,
+            on_complete=complete_stage,
+            exit_position=level["exit_position"],
+        )
 
 
 def spawn_enemies(positions, enemy_classes=None):
@@ -272,6 +292,9 @@ def grant_rewards_before(index):
 def jump_to_level(index):
     global current_level_index
 
+    if LEVELS is TUTORIAL_LEVELS:  # no level skipping in the tutorial
+        return
+
     if index < 0 or index >= len(LEVELS):
         print(f"No level at index {index + 1} (valid range: 1-{len(LEVELS)})")
         return
@@ -288,6 +311,9 @@ def jump_to_level(index):
 
 
 def teleport_to_exit():
+    if LEVELS is TUTORIAL_LEVELS:
+        return
+
     level = LEVELS[current_level_index]
     exit_pos = level.get("exit_position")
 
@@ -302,8 +328,12 @@ def teleport_to_exit():
 
 
 def return_to_menu():
-    global current_level_entities, exit_trigger, current_enemies, active_pickups, player, weapon, hud, minimap, owned_weapons, pause_menu
+    global current_level_entities, exit_trigger, current_enemies, active_pickups, player, weapon, hud, minimap, owned_weapons, pause_menu, tutorial_run, LEVELS
 
+    if tutorial_run:
+        tutorial_run.cleanup()
+        tutorial_run = None
+    LEVELS = GAME_LEVELS
 
     for e in current_level_entities:
         destroy(e)
@@ -346,12 +376,13 @@ def return_to_menu():
     menu.enabled = True
 
 
-def start_game():
-    global player, weapon, hud, owned_weapons, minimap, current_level_index, pause_menu
+def start_game(tutorial_mode=False):
+    global player, weapon, hud, owned_weapons, minimap, current_level_index, pause_menu, LEVELS
 
     if player:          # a game is already running
         return
 
+    LEVELS = TUTORIAL_LEVELS if tutorial_mode else GAME_LEVELS
     current_level_index = 0
     player = Player()
     player.gravity = 0.5
@@ -375,7 +406,11 @@ def start_game():
     mouse.locked = True
 
 
-menu = MainMenu(on_start=start_game)
+def start_tutorial():
+    start_game(tutorial_mode=True)
+
+
+menu = MainMenu(on_start=start_game, on_tutorial=start_tutorial)
 # after menu = MainMenu(on_start=start_game)
 mouse.locked = False
 
